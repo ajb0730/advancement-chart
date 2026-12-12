@@ -636,10 +636,34 @@ namespace advancement_chart.tests
         }
 
         [Fact]
+        public void LoadFile_LegacyVersionRequirementCompletedAfter2024_IsStillRemapped()
+        {
+            string csv = AwardHeader +
+                "123,John,,Doe,Award,Eagle Palm Pin #1 (Bronze),2016,2024-03-15\n" +
+                "123,John,,Doe,Award Requirement,Eagle Palm Pin #1 (Bronze) #2,2016,2024-02-10";
+            Program.LoadFile(CreateTempCsv(csv), _scouts);
+
+            Assert.Equal(new DateTime(2024, 2, 10), _scouts[0].EaglePalms.Single().Requirements.First(r => r.Name == "1").DateEarned);
+        }
+
+        [Fact]
+        public void LoadFile_PalmRequirementForPinBelowAwardedPalm_GoesToItsOwnPalm()
+        {
+            string csv = AwardHeader +
+                "123,John,,Doe,Award,Eagle Palm Pin #4 (Bronze),2016,2023-05-15\n" +
+                "123,John,,Doe,Award Requirement,Eagle Palm Pin #4 (Bronze) #2,2016,2023-05-10";
+            Program.LoadFile(CreateTempCsv(csv), _scouts);
+
+            var palm = _scouts[0].EaglePalms.Single();
+            Assert.Equal(4, palm.Pin);
+            Assert.Equal(new DateTime(2023, 5, 10), palm.Requirements.First(r => r.Name == "1").DateEarned);
+        }
+
+        [Fact]
         public void LoadFile_PalmRequirementCompletedAfter2024_IsNotRemapped()
         {
             string csv = AwardHeader +
-                "123,John,,Doe,Award Requirement,Eagle Palm Pin #1 (Bronze) #1,2016,2025-01-10";
+                "123,John,,Doe,Award Requirement,Eagle Palm Pin #1 (Bronze) #1,2024,2025-01-10";
             Program.LoadFile(CreateTempCsv(csv), _scouts);
 
             Assert.Equal(new DateTime(2025, 1, 10), _scouts[0].EaglePalms.Single().Requirements.First(r => r.Name == "1").DateEarned);

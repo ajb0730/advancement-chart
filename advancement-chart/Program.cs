@@ -468,8 +468,11 @@ namespace advancement_chart
                                 Palm palm = null;
                                 // Legacy palms had five requirements; the 3-month wait (1) and Scoutmaster
                                 // conference (5) were dropped in 2024, renumbering the rest 2, 3, 4 -> 1, 2, 3.
-                                // Rows with a requirements version of 2024+, or completed on/after 2024-01-01, already use the new numbering.
-                                bool legacyNumbering = !((int.TryParse(version, out var palmVersion) && palmVersion >= 2024) || date >= new DateTime(2024, 1, 1));
+                                // Rows with a requirements version of 2024+ (or, with no usable version, completed on/after 2024-01-01) already use the new numbering.
+                                // The version decides when it parses; otherwise fall back to the completion date.
+                                bool legacyNumbering = int.TryParse(version, out var palmVersion)
+                                    ? palmVersion < 2024
+                                    : date < new DateTime(2024, 1, 1);
                                 if (legacyNumbering)
                                 {
                                     if (requirementNumber is "1" or "5")
@@ -481,6 +484,14 @@ namespace advancement_chart
                                 if (Palm.TryParsePin(palmName, out var pinType, out var pinOrdinal))
                                 {
                                     palm = scout.GetNthPalm(pinType, pinOrdinal);
+                                    if (palm is null)
+                                    {
+                                        warnings.Add($"Skipped requirement for '{palmName}': an earlier palm in the cycle is missing");
+                                    }
+                                }
+                                else
+                                {
+                                    warnings.Add($"Skipped requirement for unrecognized palm: {palmName}");
                                 }
                                 if (palm is not null)
                                 {

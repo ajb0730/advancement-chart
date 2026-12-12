@@ -134,7 +134,14 @@ namespace advancementchart.Model
             if (ordinal <= 0)
                 throw new ArgumentOutOfRangeException(nameof(ordinal), "Ordinal must be positive.");
 
-            var palmsOfType = this.EaglePalms.Where(x => x.Type == type);
+            // Palms with a known pin are addressed by it; the rest (hand-built or allocated before a pin was known) by count.
+            int pin = Palm.PinNumber(type, ordinal);
+            var byPin = this.EaglePalms.FirstOrDefault(x => x.Pin == pin);
+            if (byPin is not null)
+            {
+                return byPin;
+            }
+            var palmsOfType = this.EaglePalms.Where(x => x.Type == type && x.Pin == 0);
             if (palmsOfType.Count() >= ordinal)
             {
                 return palmsOfType.ElementAt(ordinal - 1);
@@ -157,8 +164,9 @@ namespace advancementchart.Model
                 }
                 if (canCreate)
                 {
-                    Palm palm = new Palm(type) { Pin = Palm.PinNumber(type, ordinal) };
-                    this.EaglePalms.Add(palm);
+                    Palm palm = new Palm(type) { Pin = pin };
+                    int at = this.EaglePalms.FindIndex(x => x.Pin > pin);
+                    this.EaglePalms.Insert(at < 0 ? this.EaglePalms.Count : at, palm);
                     return palm;
                 }
             }
