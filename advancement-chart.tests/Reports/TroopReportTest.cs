@@ -235,6 +235,30 @@ namespace advancement_chart.tests.Reports
         }
 
         [Fact]
+        public void Run_BadgeIdCells_HaveBadgeNameComments()
+        {
+            var scout = TestFixtures.CreateScoutThroughFirstClass();
+            scout.Add(TestFixtures.EarnedBadge("First Aid", new DateTime(2021, 1, 1)));
+            scout.Add(TestFixtures.EarnedBadge("Art", new DateTime(2021, 2, 1)));
+            scout.AllocateMeritBadges();
+
+            new TroopReport(new List<TroopMember> { scout }).Run(_tempFile);
+
+            using (var package = new ExcelPackage(new FileInfo(_tempFile)))
+            {
+                var sa = package.Workbook.Worksheets["Scout Advancement"];
+                var withComments = sa.Cells[sa.Dimension.Address]
+                    .Where(c => c.Comment is not null)
+                    .Select(c => (Id: c.Value.ToString(), Name: c.Comment.Text))
+                    .ToList();
+                Assert.Contains((MeritBadge.BsaMeritBadgeIds["First Aid"], "First Aid"), withComments);
+                Assert.Contains((MeritBadge.BsaMeritBadgeIds["Art"], "Art"), withComments);
+                // Every commented cell's comment must be the badge whose id the cell shows.
+                Assert.All(withComments, x => Assert.Equal(x.Name, MeritBadge.BsaMeritBadgeIds.Single(p => p.Value == x.Id).Key));
+            }
+        }
+
+        [Fact]
         public void Run_EagleScoutWithPalms()
         {
             var scout = TestFixtures.CreateScoutWithAllRanksEarned();
