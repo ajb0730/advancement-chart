@@ -80,7 +80,16 @@ namespace advancementchart.Model.Ranks
         public int Pin { get; set; }
 
         /// <summary>The pin number for a palm of <paramref name="type"/> that is the <paramref name="ordinal"/>th of its type.</summary>
-        public static int PinNumber(PalmType type, int ordinal) => (ordinal - 1) * 3 + (int)type;
+        /// <exception cref="ArgumentException"><paramref name="type"/> is <see cref="PalmType.None"/>.</exception>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="ordinal"/> is not positive.</exception>
+        public static int PinNumber(PalmType type, int ordinal)
+        {
+            if (type == PalmType.None)
+                throw new ArgumentException("PalmType.None is not permitted", nameof(type));
+            if (ordinal <= 0)
+                throw new ArgumentOutOfRangeException(nameof(ordinal), "Ordinal must be positive.");
+            return (ordinal - 1) * 3 + (int)type;
+        }
 
         public MeritBadgeRequirement MbReq => Requirements.First(req => req is MeritBadgeRequirement) as MeritBadgeRequirement;
     }

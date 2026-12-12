@@ -39,6 +39,14 @@ namespace advancement_chart.tests.Model.Ranks
         }
 
         [Fact]
+        public void PinNumber_RejectsNoneAndNonPositiveOrdinal()
+        {
+            Assert.Equal(4, Palm.PinNumber(Palm.PalmType.Bronze, 2));
+            Assert.Throws<ArgumentException>(() => Palm.PinNumber(Palm.PalmType.None, 1));
+            Assert.Throws<ArgumentOutOfRangeException>(() => Palm.PinNumber(Palm.PalmType.Gold, 0));
+        }
+
+        [Fact]
         public void BronzePalm_Name()
         {
             var palm = new Palm(Palm.PalmType.Bronze);

@@ -504,9 +504,9 @@ namespace advancement_chart
                             }
                         }
                         // New-format "<Award> Award Requirements" rows carry the requirement as
-                        // descriptive text rather than a number, and palms are only tracked once
-                        // earned (via "Awards" rows); there is nothing to attach, so those rows
-                        // are intentionally ignored.
+                        // descriptive text rather than a number, so there is nothing to attach and
+                        // those rows are intentionally ignored. (Legacy numbered "Award Requirement"
+                        // rows, handled above, do start a palm before its "Awards" row arrives.)
                     }
                     catch (FormatException e)
                     {

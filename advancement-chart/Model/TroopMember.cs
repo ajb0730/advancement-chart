@@ -145,7 +145,8 @@ namespace advancementchart.Model
         }
 
         /// <summary>
-        /// Gets the Nth Palm of the given type (e.g. the second Bronze Palm). If that Palm would be the
+        /// Gets the Nth Palm of the given type (e.g. the second Bronze Palm); the file loader uses
+        /// <see cref="GetOrCreatePalm"/> instead, which does not require earlier palms. If that Palm would be the
         /// next one in the Bronze, Gold, Silver cycle, a new blank Palm is created and added to
         /// <see cref="EaglePalms"/>.
         /// </summary>
