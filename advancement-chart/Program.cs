@@ -390,9 +390,12 @@ namespace advancement_chart
                         {
                             if (subtype is not null && subtype.StartsWith("Eagle Palm Pin", StringComparison.OrdinalIgnoreCase))
                             {
-                                if (Palm.TryParsePin(subtype, out var palmType, out _))
+                                if (Palm.TryParsePin(subtype, out var palmType, out var palmOrdinal))
                                 {
-                                    scout.EaglePalms.Add(new Palm(palmType, date));
+                                    // Keep the list in pin order even if the export is not.
+                                    var awarded = new Palm(palmType, date) { Pin = Palm.PinNumber(palmType, palmOrdinal) };
+                                    int at = scout.EaglePalms.FindIndex(x => x.Pin > awarded.Pin);
+                                    scout.EaglePalms.Insert(at < 0 ? scout.EaglePalms.Count : at, awarded);
                                 }
                                 else
                                 {
@@ -453,17 +456,22 @@ namespace advancement_chart
                             if (!string.IsNullOrWhiteSpace(palmName) && !string.IsNullOrWhiteSpace(requirementNumber))
                             {
                                 Palm palm = null;
+                                // Legacy palms had five requirements; the 3-month wait (1) and Scoutmaster
+                                // conference (5) were dropped in 2024, renumbering the rest 2, 3, 4 -> 1, 2, 3.
+                                // Rows whose requirements version is 2024 or later already use the new numbering.
+                                bool legacyNumbering = !(int.TryParse(version, out var palmVersion) && palmVersion >= 2024);
+                                if (legacyNumbering)
+                                {
+                                    if (requirementNumber is "1" or "5")
+                                    {
+                                        continue;
+                                    }
+                                    requirementNumber = requirementNumber switch { "2" => "1", "3" => "2", "4" => "3", _ => requirementNumber };
+                                }
                                 if (Palm.TryParsePin(palmName, out var pinType, out var pinOrdinal))
                                 {
                                     palm = scout.GetNthPalm(pinType, pinOrdinal);
                                 }
-                                // Legacy palms had five requirements; the 3-month wait (1) and Scoutmaster
-                                // conference (5) were dropped in 2024, renumbering the rest 2, 3, 4 -> 1, 2, 3.
-                                if (requirementNumber is "1" or "5")
-                                {
-                                    continue;
-                                }
-                                requirementNumber = requirementNumber switch { "2" => "1", "3" => "2", "4" => "3", _ => requirementNumber };
                                 if (palm is not null)
                                 {
                                     var req = palm.Requirements.FirstOrDefault(x => x.Name == requirementNumber);

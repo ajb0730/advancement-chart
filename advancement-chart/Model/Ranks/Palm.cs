@@ -74,6 +74,14 @@ namespace advancementchart.Model.Ranks
         /// </summary>
         public PalmType Type { get; protected set; }
 
+        /// <summary>
+        /// The pin's 1-based position in the Bronze, Gold, Silver cycle (pin #4 is the second Bronze), or 0 if unknown.
+        /// </summary>
+        public int Pin { get; set; }
+
+        /// <summary>The pin number for a palm of <paramref name="type"/> that is the <paramref name="ordinal"/>th of its type.</summary>
+        public static int PinNumber(PalmType type, int ordinal) => (ordinal - 1) * 3 + (int)type;
+
         public MeritBadgeRequirement MbReq => Requirements.First(req => req is MeritBadgeRequirement) as MeritBadgeRequirement;
     }
 }

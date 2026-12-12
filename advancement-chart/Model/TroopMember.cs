@@ -157,7 +157,7 @@ namespace advancementchart.Model
                 }
                 if (canCreate)
                 {
-                    Palm palm = new Palm(type);
+                    Palm palm = new Palm(type) { Pin = Palm.PinNumber(type, ordinal) };
                     this.EaglePalms.Add(palm);
                     return palm;
                 }

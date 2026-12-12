@@ -584,6 +584,56 @@ namespace advancement_chart.tests
             Assert.Equal(new DateTime(2023, 1, 10), req.DateEarned);
         }
 
+        private const string AwardHeader = "BSA Member ID,First Name,Middle Name,Last Name,Advancement Type,Advancement,Version,Date Completed\n";
+
+        [Fact]
+        public void LoadFile_LegacyPalmRequirements_RemapAndIgnoreDroppedOnes()
+        {
+            string csv = AwardHeader +
+                "123,John,,Doe,Award,Eagle Palm Pin #1 (Bronze),2016,2023-01-15\n" +
+                "123,John,,Doe,Award Requirement,Eagle Palm Pin #1 (Bronze) #3,2016,2023-01-03\n" +
+                "123,John,,Doe,Award Requirement,Eagle Palm Pin #1 (Bronze) #1,2016,2023-01-01\n" +
+                "123,John,,Doe,Award Requirement,Eagle Palm Pin #1 (Bronze) #5,2016,2023-01-05";
+            Program.LoadFile(CreateTempCsv(csv), _scouts);
+
+            var palm = _scouts[0].EaglePalms.Single();
+            Assert.Equal(new DateTime(2023, 1, 3), palm.Requirements.First(r => r.Name == "2").DateEarned);
+            Assert.Null(palm.Requirements.First(r => r.Name == "1").DateEarned);
+        }
+
+        [Fact]
+        public void LoadFile_IgnoredLegacyPalmRequirement_DoesNotCreatePalm()
+        {
+            string csv = AwardHeader +
+                "123,John,,Doe,Award Requirement,Eagle Palm Pin #1 (Bronze) #1,2016,2023-01-01";
+            Program.LoadFile(CreateTempCsv(csv), _scouts);
+
+            Assert.Empty(_scouts[0].EaglePalms);
+        }
+
+        [Fact]
+        public void LoadFile_CurrentVersionPalmRequirements_AreNotRemapped()
+        {
+            string csv = AwardHeader +
+                "123,John,,Doe,Award,Eagle Palm Pin #1 (Bronze),2024,2024-03-15\n" +
+                "123,John,,Doe,Award Requirement,Eagle Palm Pin #1 (Bronze) #2,2024,2024-03-03";
+            Program.LoadFile(CreateTempCsv(csv), _scouts);
+
+            Assert.Equal(new DateTime(2024, 3, 3), _scouts[0].EaglePalms.Single().Requirements.First(r => r.Name == "2").DateEarned);
+        }
+
+        [Fact]
+        public void LoadFile_OutOfOrderPalmAwards_AreKeptInPinOrder()
+        {
+            string csv = AwardHeader +
+                "123,John,,Doe,Award,Eagle Palm Pin #3 (Silver),2016,2023-03-15\n" +
+                "123,John,,Doe,Award,Eagle Palm Pin #1 (Bronze),2016,2023-01-15\n" +
+                "123,John,,Doe,Award,Eagle Palm Pin #2 (Gold),2016,2023-02-15";
+            Program.LoadFile(CreateTempCsv(csv), _scouts);
+
+            Assert.Equal(new[] { Palm.PalmType.Bronze, Palm.PalmType.Gold, Palm.PalmType.Silver }, _scouts[0].EaglePalms.Select(p => p.Type));
+        }
+
         [Fact]
         public void LoadFile_MalformedMeritBadgeRequirement_LogsWarningAndContinues()
         {

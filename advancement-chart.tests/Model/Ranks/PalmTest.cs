@@ -12,7 +12,6 @@ namespace advancement_chart.tests.Model.Ranks
         [InlineData("Eagle Palm Pin #1 (Bronze)", Palm.PalmType.Bronze, 1)]
         [InlineData("Eagle Palm Pin #6 (Silver)", Palm.PalmType.Silver, 2)]
         [InlineData("Eagle Palm Pin #7 (Bronze)", Palm.PalmType.Bronze, 3)]
-        [InlineData("Eagle Palm Pin #29 (Gold)", Palm.PalmType.Gold, 10)]
         public void TryParsePin_Valid(string name, Palm.PalmType type, int ordinal)
         {
             Assert.True(Palm.TryParsePin(name, out var t, out var o));
@@ -23,13 +22,20 @@ namespace advancement_chart.tests.Model.Ranks
         [Theory]
         [InlineData("Eagle Palm Pin #4 (Gold)")]
         [InlineData("Eagle Palm Pin #0 (Silver)")]
-        [InlineData("Eagle Palm Pin #30 (Silver)")]
         [InlineData("Eagle Palm Pin #x (Bronze)")]
         [InlineData("Eagle Scout")]
         [InlineData(null)]
         public void TryParsePin_Invalid(string name)
         {
             Assert.False(Palm.TryParsePin(name, out _, out _));
+        }
+
+        [Fact]
+        public void TryParsePin_AcceptsUpToMaxPalms_AndRejectsBeyond()
+        {
+            string Pin(int n) => $"Eagle Palm Pin #{n} ({(Palm.PalmType)((n - 1) % 3 + 1)})";
+            Assert.True(Palm.TryParsePin(Pin(ScoutingConstants.MaxPalms), out _, out _));
+            Assert.False(Palm.TryParsePin(Pin(ScoutingConstants.MaxPalms + 1), out _, out _));
         }
 
         [Fact]

@@ -188,6 +188,22 @@ namespace advancementchart.Reports
         }
 
         /// <summary>
+        /// The Scout Advancement palm column (0-based, cycling Bronze, Gold, Silver) for each of the scout's palms, in order.
+        /// Each palm goes in the next column of its own type so a header such as "Gold Palm #2" never holds another type's data.
+        /// </summary>
+        private static IEnumerable<int> PalmColumnIndexes(TroopMember scout)
+        {
+            int next = 0;
+            foreach (var palm in scout.EaglePalms)
+            {
+                int column = Math.Max(palm.Pin > 0 ? palm.Pin - 1 : 0, next);
+                while (column % 3 + 1 != (int)palm.Type) { column++; }
+                yield return column;
+                next = column + 1;
+            }
+        }
+
+        /// <summary>
         /// Writes one scout's progress on a rank's requirements starting after <paramref name="cell"/>.
         /// </summary>
         /// <returns>The address of the rank's last (the "Earned") column.</returns>
@@ -317,9 +333,13 @@ namespace advancementchart.Reports
                 saLines.Add(new Tuple<int, int>(start + 1, end));
                 start = end;
                 // Three palm columns always; more are added only if a scout shown here has started or earned them.
-                int palmColumns = Math.Max(3, Scouts
+                // Merit badge allocation can start palms the export has no rows for, so allocate first.
+                var advancementScouts = Scouts
                     .Where(s => !string.Equals(s.Patrol, "Inactive", StringComparison.OrdinalIgnoreCase) && s.FirstClass.Earned)
-                    .Select(s => s.EaglePalms.Count)
+                    .ToList();
+                advancementScouts.ForEach(s => s.AllocateMeritBadges());
+                int palmColumns = Math.Max(3, advancementScouts
+                    .Select(s => PalmColumnIndexes(s).DefaultIfEmpty(-1).Max() + 1)
                     .DefaultIfEmpty(0)
                     .Max());
                 for (int i = 0; i < palmColumns; i++)
@@ -411,12 +431,12 @@ namespace advancementchart.Reports
                             saCell = AddContent(sa, saCell, scout.Star);
                             saCell = AddContent(sa, saCell, scout.Life);
                             saCell = AddContent(sa, saCell, scout.Eagle);
-                            for (int i = 0; i < palmColumns; i++)
+                            var palmColumnOf = PalmColumnIndexes(scout).Zip(scout.EaglePalms, (col, p) => (col, p)).ToDictionary(x => x.col, x => x.p);
+                            int lastPalmColumn = palmColumnOf.Keys.DefaultIfEmpty(-1).Max();
+                            for (int i = 0; i <= lastPalmColumn; i++)
                             {
-                                if (scout.EaglePalms.Count > i)
-                                {
-                                    saCell = AddContent(sa, saCell, scout.EaglePalms[i]);
-                                }
+                                // A palm missing from the cycle (e.g. earned before Scoutbook) leaves its columns blank.
+                                saCell = AddContent(sa, saCell, palmColumnOf.TryGetValue(i, out var existing) ? existing : new Palm((Palm.PalmType)(i % 3 + 1)));
                             }
                         }
                     }
