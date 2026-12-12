@@ -146,10 +146,15 @@ namespace advancementchart.Model
             {
                 return palmsOfType.ElementAt(ordinal - 1);
             }
-            else if (palmsOfType.Count() == ordinal - 1)
+            else if (palmsOfType.Count() == ordinal - 1 || this.EaglePalms.Any(x => x.Pin == pin - 1))
             {
                 bool canCreate;
-                if (!this.EaglePalms.Any())
+                if (this.EaglePalms.Any(x => x.Pin == pin - 1))
+                {
+                    // The previous pin exists, so this is the next palm in the cycle.
+                    canCreate = true;
+                }
+                else if (!this.EaglePalms.Any())
                 {
                     // First palm must be Bronze
                     canCreate = type == Palm.PalmType.Bronze;
@@ -327,8 +332,9 @@ namespace advancementchart.Model
             }
             if (!added)
             {
+                // Only pin the new palm when the position is known: an empty list, or a pinned predecessor.
                 int lastPin = EaglePalms.Count > 0 ? EaglePalms[EaglePalms.Count - 1].Pin : 0;
-                var newPalm = new Palm(NextPalmType(lastPalm)) { Pin = lastPin > 0 ? lastPin + 1 : EaglePalms.Count + 1 };
+                var newPalm = new Palm(NextPalmType(lastPalm)) { Pin = EaglePalms.Count == 0 ? 1 : (lastPin > 0 ? lastPin + 1 : 0) };
                 newPalm.MbReq.AddAny(badge);
                 EaglePalms.Add(newPalm);
             }
