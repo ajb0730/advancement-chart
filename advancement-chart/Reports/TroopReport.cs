@@ -176,6 +176,18 @@ namespace advancementchart.Reports
         }
 
         /// <summary>
+        /// Writes the badge's BSA id into the cell, with the badge name as a cell comment.
+        /// </summary>
+        private static void SetBadgeCell(ExcelWorksheet wks, CellAddress cell, MeritBadge badge)
+        {
+            var c = wks.Cells[cell];
+            c.Value = badge.BsaId;
+            c.Style.HorizontalAlignment = OfficeOpenXml.Style.ExcelHorizontalAlignment.Center;
+            var comment = c.AddComment(badge.Name, "Advancement Chart");
+            comment.AutoFit = true;
+        }
+
+        /// <summary>
         /// Writes one scout's progress on a rank's requirements starting after <paramref name="cell"/>.
         /// </summary>
         /// <returns>The address of the rank's last (the "Earned") column.</returns>
@@ -196,8 +208,7 @@ namespace advancementchart.Reports
                         var selected = required.Where(mb => column.Contains(mb.Name)).ToList();
                         if (selected.Count > 0)
                         {
-                            wks.Cells[cell].Value = selected[0].BsaId;
-                            wks.Cells[cell].Style.HorizontalAlignment = OfficeOpenXml.Style.ExcelHorizontalAlignment.Center;
+                            SetBadgeCell(wks, cell, selected[0]);
                         }
                     }
 
@@ -206,8 +217,7 @@ namespace advancementchart.Reports
                         cell.ColumnNumber++;
                         if (i < elective.Count())
                         {
-                            wks.Cells[cell].Value = elective[i].BsaId;
-                            wks.Cells[cell].Style.HorizontalAlignment = OfficeOpenXml.Style.ExcelHorizontalAlignment.Center;
+                            SetBadgeCell(wks, cell, elective[i]);
                         }
                     }
                 }
@@ -221,8 +231,7 @@ namespace advancementchart.Reports
                         cell.ColumnNumber++;
                         if (i < required.Count())
                         {
-                            wks.Cells[cell].Value = required[i].BsaId;
-                            wks.Cells[cell].Style.HorizontalAlignment = OfficeOpenXml.Style.ExcelHorizontalAlignment.Center;
+                            SetBadgeCell(wks, cell, required[i]);
                         }
                     }
                     for (int i = 0; i < mbReq.Elective; i++)
@@ -230,8 +239,7 @@ namespace advancementchart.Reports
                         cell.ColumnNumber++;
                         if (i < elective.Count())
                         {
-                            wks.Cells[cell].Value = elective[i].BsaId;
-                            wks.Cells[cell].Style.HorizontalAlignment = OfficeOpenXml.Style.ExcelHorizontalAlignment.Center;
+                            SetBadgeCell(wks, cell, elective[i]);
                         }
                     }
                 }
