@@ -393,9 +393,19 @@ namespace advancement_chart
                                 if (Palm.TryParsePin(subtype, out var palmType, out var palmOrdinal))
                                 {
                                     // Keep the list in pin order even if the export is not.
-                                    var awarded = new Palm(palmType, date) { Pin = Palm.PinNumber(palmType, palmOrdinal) };
-                                    int at = scout.EaglePalms.FindIndex(x => x.Pin > awarded.Pin);
-                                    scout.EaglePalms.Insert(at < 0 ? scout.EaglePalms.Count : at, awarded);
+                                    int pin = Palm.PinNumber(palmType, palmOrdinal);
+                                    var existing = scout.EaglePalms.FirstOrDefault(x => x.Pin == pin);
+                                    if (existing is not null)
+                                    {
+                                        // Requirement rows seen earlier already started this palm.
+                                        existing.DateEarned = date;
+                                    }
+                                    else
+                                    {
+                                        var awarded = new Palm(palmType, date) { Pin = pin };
+                                        int at = scout.EaglePalms.FindIndex(x => x.Pin > awarded.Pin);
+                                        scout.EaglePalms.Insert(at < 0 ? scout.EaglePalms.Count : at, awarded);
+                                    }
                                 }
                                 else
                                 {
@@ -458,8 +468,8 @@ namespace advancement_chart
                                 Palm palm = null;
                                 // Legacy palms had five requirements; the 3-month wait (1) and Scoutmaster
                                 // conference (5) were dropped in 2024, renumbering the rest 2, 3, 4 -> 1, 2, 3.
-                                // Rows whose requirements version is 2024 or later already use the new numbering.
-                                bool legacyNumbering = !(int.TryParse(version, out var palmVersion) && palmVersion >= 2024);
+                                // Rows with a requirements version of 2024+, or completed on/after 2024-01-01, already use the new numbering.
+                                bool legacyNumbering = !((int.TryParse(version, out var palmVersion) && palmVersion >= 2024) || date >= new DateTime(2024, 1, 1));
                                 if (legacyNumbering)
                                 {
                                     if (requirementNumber is "1" or "5")

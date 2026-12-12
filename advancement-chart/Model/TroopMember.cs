@@ -319,7 +319,8 @@ namespace advancementchart.Model
             }
             if (!added)
             {
-                var newPalm = new Palm(NextPalmType(lastPalm));
+                int lastPin = EaglePalms.Count > 0 ? EaglePalms[EaglePalms.Count - 1].Pin : 0;
+                var newPalm = new Palm(NextPalmType(lastPalm)) { Pin = lastPin > 0 ? lastPin + 1 : EaglePalms.Count + 1 };
                 newPalm.MbReq.AddAny(badge);
                 EaglePalms.Add(newPalm);
             }

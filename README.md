@@ -40,7 +40,9 @@ see [below](#generating-the-reports-with-the-utils-makefile).
    worksheets:
       1. `Troop Advancement` shows rank advancement up to, and including First
 	  Class.
-	  1. `Scout Advancement` shows rank advancement from Star up to Silver Palm.
+	  1. `Scout Advancement` shows rank advancement from Star through Eagle, then
+	  one Bronze/Gold/Silver Palm column group per palm ("Bronze Palm #2", ...),
+	  with columns added only when a Scout has started or earned that palm.
 	  1. `Merit Badges` shows a table of Merit Badge codes used throughout the
 	  workbook.
    1. IndividualReport.xlsx - this is an Excel workbook with a worksheet for the
