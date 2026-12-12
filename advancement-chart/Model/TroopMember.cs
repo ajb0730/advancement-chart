@@ -123,7 +123,30 @@ namespace advancementchart.Model
         }
 
         /// <summary>
-        /// Gets the Nth Palm of the given type (e.g. the second Bronze Palm). If that Palm would be the
+        /// Gets the palm for a known pin (e.g. the second Bronze Palm), creating it in pin order if the scout has no
+        /// palm for that pin yet. Unlike <see cref="GetNthPalm"/> this does not require the earlier palms in the cycle
+        /// to exist, so export rows may arrive in any order and palms earned before Scoutbook may be absent.
+        /// </summary>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="ordinal"/> is not positive.</exception>
+        public Palm GetOrCreatePalm(Palm.PalmType type, int ordinal)
+        {
+            if (ordinal <= 0)
+                throw new ArgumentOutOfRangeException(nameof(ordinal), "Ordinal must be positive.");
+
+            int pin = Palm.PinNumber(type, ordinal);
+            var palm = this.EaglePalms.FirstOrDefault(x => x.Pin == pin);
+            if (palm is null)
+            {
+                palm = new Palm(type) { Pin = pin };
+                int at = this.EaglePalms.FindIndex(x => x.Pin > pin);
+                this.EaglePalms.Insert(at < 0 ? this.EaglePalms.Count : at, palm);
+            }
+            return palm;
+        }
+
+        /// <summary>
+        /// Gets the Nth Palm of the given type (e.g. the second Bronze Palm); the file loader uses
+        /// <see cref="GetOrCreatePalm"/> instead, which does not require earlier palms. If that Palm would be the
         /// next one in the Bronze, Gold, Silver cycle, a new blank Palm is created and added to
         /// <see cref="EaglePalms"/>.
         /// </summary>
@@ -134,15 +157,27 @@ namespace advancementchart.Model
             if (ordinal <= 0)
                 throw new ArgumentOutOfRangeException(nameof(ordinal), "Ordinal must be positive.");
 
-            var palmsOfType = this.EaglePalms.Where(x => x.Type == type);
+            // Palms with a known pin are addressed by it; the rest (hand-built or allocated before a pin was known) by count.
+            int pin = Palm.PinNumber(type, ordinal);
+            var byPin = this.EaglePalms.FirstOrDefault(x => x.Pin == pin);
+            if (byPin is not null)
+            {
+                return byPin;
+            }
+            var palmsOfType = this.EaglePalms.Where(x => x.Type == type && x.Pin == 0);
             if (palmsOfType.Count() >= ordinal)
             {
                 return palmsOfType.ElementAt(ordinal - 1);
             }
-            else if (palmsOfType.Count() == ordinal - 1)
+            else if (palmsOfType.Count() == ordinal - 1 || (pin > 1 && this.EaglePalms.Any(x => x.Pin == pin - 1)))
             {
                 bool canCreate;
-                if (!this.EaglePalms.Any())
+                if (pin > 1 && this.EaglePalms.Any(x => x.Pin == pin - 1))
+                {
+                    // The previous pin exists, so this is the next palm in the cycle.
+                    canCreate = true;
+                }
+                else if (!this.EaglePalms.Any())
                 {
                     // First palm must be Bronze
                     canCreate = type == Palm.PalmType.Bronze;
@@ -157,8 +192,9 @@ namespace advancementchart.Model
                 }
                 if (canCreate)
                 {
-                    Palm palm = new Palm(type);
-                    this.EaglePalms.Add(palm);
+                    Palm palm = new Palm(type) { Pin = pin };
+                    int at = this.EaglePalms.FindIndex(x => x.Pin > pin);
+                    this.EaglePalms.Insert(at < 0 ? this.EaglePalms.Count : at, palm);
                     return palm;
                 }
             }
@@ -319,7 +355,9 @@ namespace advancementchart.Model
             }
             if (!added)
             {
-                var newPalm = new Palm(NextPalmType(lastPalm));
+                // Only pin the new palm when the position is known: an empty list, or a pinned predecessor.
+                int lastPin = EaglePalms.Count > 0 ? EaglePalms[EaglePalms.Count - 1].Pin : 0;
+                var newPalm = new Palm(NextPalmType(lastPalm)) { Pin = EaglePalms.Count == 0 ? 1 : (lastPin > 0 ? lastPin + 1 : 0) };
                 newPalm.MbReq.AddAny(badge);
                 EaglePalms.Add(newPalm);
             }

@@ -388,20 +388,29 @@ namespace advancement_chart
                         }
                         else if (type == "Award" || type == "Awards")
                         {
-                            switch (subtype)
+                            if (subtype is not null && subtype.StartsWith("Eagle Palm Pin", StringComparison.OrdinalIgnoreCase))
                             {
-                                case "Eagle Palm Pin #1 (Bronze)":
-                                case "Eagle Palm Pin #4 (Bronze)":
-                                    scout.EaglePalms.Add(new Palm(Palm.PalmType.Bronze, date));
-                                    break;
-                                case "Eagle Palm Pin #2 (Gold)":
-                                case "Eagle Palm Pin #5 (Gold)":
-                                    scout.EaglePalms.Add(new Palm(Palm.PalmType.Gold, date));
-                                    break;
-                                case "Eagle Palm Pin #3 (Silver)":
-                                case "Eagle Palm Pin #6 (Silver)":
-                                    scout.EaglePalms.Add(new Palm(Palm.PalmType.Silver, date));
-                                    break;
+                                if (Palm.TryParsePin(subtype, out var palmType, out var palmOrdinal))
+                                {
+                                    // Keep the list in pin order even if the export is not.
+                                    int pin = Palm.PinNumber(palmType, palmOrdinal);
+                                    var existing = scout.EaglePalms.FirstOrDefault(x => x.Pin == pin);
+                                    if (existing is not null)
+                                    {
+                                        // Requirement rows seen earlier already started this palm.
+                                        existing.DateEarned = date;
+                                    }
+                                    else
+                                    {
+                                        var awarded = new Palm(palmType, date) { Pin = pin };
+                                        int at = scout.EaglePalms.FindIndex(x => x.Pin > awarded.Pin);
+                                        scout.EaglePalms.Insert(at < 0 ? scout.EaglePalms.Count : at, awarded);
+                                    }
+                                }
+                                else
+                                {
+                                    warnings.Add($"Skipped unrecognized palm award: {subtype}");
+                                }
                             }
                         }
                         else if (type != null && (type.EndsWith("Rank Requirement") || type.EndsWith("Rank Requirements")))
@@ -457,26 +466,28 @@ namespace advancement_chart
                             if (!string.IsNullOrWhiteSpace(palmName) && !string.IsNullOrWhiteSpace(requirementNumber))
                             {
                                 Palm palm = null;
-                                switch (palmName)
+                                // Legacy palms had five requirements; the 3-month wait (1) and Scoutmaster
+                                // conference (5) were dropped in 2024, renumbering the rest 2, 3, 4 -> 1, 2, 3.
+                                // Rows with a requirements version of 2024+ (or, with no usable version, completed on/after 2024-01-01) already use the new numbering.
+                                // The version decides when it parses; otherwise fall back to the completion date.
+                                bool legacyNumbering = int.TryParse(version, out var palmVersion)
+                                    ? palmVersion < 2024
+                                    : date < new DateTime(2024, 1, 1);
+                                if (legacyNumbering)
                                 {
-                                    case "Eagle Palm Pin #1 (Bronze)":
-                                        palm = scout.GetNthPalm(Palm.PalmType.Bronze, 1);
-                                        break;
-                                    case "Eagle Palm Pin #2 (Gold)":
-                                        palm = scout.GetNthPalm(Palm.PalmType.Gold, 1);
-                                        break;
-                                    case "Eagle Palm Pin #3 (Silver)":
-                                        palm = scout.GetNthPalm(Palm.PalmType.Silver, 1);
-                                        break;
-                                    case "Eagle Palm Pin #4 (Bronze)":
-                                        palm = scout.GetNthPalm(Palm.PalmType.Bronze, 2);
-                                        break;
-                                    case "Eagle Palm Pin #5 (Gold)":
-                                        palm = scout.GetNthPalm(Palm.PalmType.Gold, 2);
-                                        break;
-                                    case "Eagle Palm Pin #6 (Silver)":
-                                        palm = scout.GetNthPalm(Palm.PalmType.Silver, 2);
-                                        break;
+                                    if (requirementNumber is "1" or "5")
+                                    {
+                                        continue;
+                                    }
+                                    requirementNumber = requirementNumber switch { "2" => "1", "3" => "2", "4" => "3", _ => requirementNumber };
+                                }
+                                if (Palm.TryParsePin(palmName, out var pinType, out var pinOrdinal))
+                                {
+                                    palm = scout.GetOrCreatePalm(pinType, pinOrdinal);
+                                }
+                                else
+                                {
+                                    warnings.Add($"Skipped requirement for unrecognized palm: {palmName}");
                                 }
                                 if (palm is not null)
                                 {
@@ -493,9 +504,9 @@ namespace advancement_chart
                             }
                         }
                         // New-format "<Award> Award Requirements" rows carry the requirement as
-                        // descriptive text rather than a number, and palms are only tracked once
-                        // earned (via "Awards" rows); there is nothing to attach, so those rows
-                        // are intentionally ignored.
+                        // descriptive text rather than a number, so there is nothing to attach and
+                        // those rows are intentionally ignored. (Legacy numbered "Award Requirement"
+                        // rows, handled above, do start a palm before its "Awards" row arrives.)
                     }
                     catch (FormatException e)
                     {

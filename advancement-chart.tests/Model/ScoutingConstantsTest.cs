@@ -13,11 +13,16 @@ namespace advancement_chart.tests.Model
             Assert.Equal(4, ScoutingConstants.StarActiveMonths);
             Assert.Equal(6, ScoutingConstants.LifeActiveMonths);
             Assert.Equal(6, ScoutingConstants.EagleActiveMonths);
-            Assert.Equal(3, ScoutingConstants.PalmActiveMonths);
             Assert.Equal(84, ScoutingConstants.PersonalFitnessDays);
             Assert.Equal(91, ScoutingConstants.PersonalManagementDays);
             Assert.Equal(90, ScoutingConstants.FamilyLifeDays);
             Assert.Equal(45, ScoutingConstants.Tenderfoot6cWarningDays);
+        }
+
+        [Fact]
+        public void MaxPalms_IsDerivedFromTheMeritBadgeList()
+        {
+            Assert.Equal((MeritBadge.BsaMeritBadgeIds.Count - 21) / 5, ScoutingConstants.MaxPalms);
         }
 
         [Fact]
@@ -27,8 +32,6 @@ namespace advancement_chart.tests.Model
             Assert.Equal(ScoutingConstants.StarActiveMonths, new Star().Requirements.First(r => r.Name == "1").TimeRequirementMonths);
             Assert.Equal(ScoutingConstants.LifeActiveMonths, new Life().Requirements.First(r => r.Name == "1").TimeRequirementMonths);
             Assert.Equal(ScoutingConstants.EagleActiveMonths, new Eagle().Requirements.First(r => r.Name == "1").TimeRequirementMonths);
-            Assert.Equal(ScoutingConstants.PalmActiveMonths,
-                new Palm(Palm.PalmType.Bronze).Requirements.First(r => r.Name == "1").TimeRequirementMonths);
         }
 
         [Fact]

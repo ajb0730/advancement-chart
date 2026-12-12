@@ -74,8 +74,12 @@ namespace advancementchart.Reports
         /// <summary>
         /// Writes the column headings for a rank's requirements starting after <paramref name="cell"/>.
         /// </summary>
+        /// <param name="wks">The worksheet to write to.</param>
+        /// <param name="cell">The cell before the rank's first column.</param>
+        /// <param name="rank">The rank whose requirements head the columns.</param>
+        /// <param name="title">Overrides the rank's name as the merged header text (used for "Bronze Palm #2").</param>
         /// <returns>The address of the rank's last (the "Earned") column.</returns>
-        protected CellAddress AddHeader(ExcelWorksheet wks, CellAddress cell, Rank rank)
+        protected CellAddress AddHeader(ExcelWorksheet wks, CellAddress cell, Rank rank, string title = null)
         {
             CellAddress rangeStart = new CellAddress(cell);
             rangeStart.ColumnNumber++;
@@ -169,7 +173,7 @@ namespace advancementchart.Reports
                 r.Style.Font.Bold = true;
                 r.Style.Fill.PatternType = OfficeOpenXml.Style.ExcelFillStyle.Solid;
                 r.Style.Fill.BackgroundColor.SetColor(rank.FillColor);
-                r.Value = rank.Name;
+                r.Value = title ?? rank.Name;
             }
 
             return cell;
@@ -185,6 +189,22 @@ namespace advancementchart.Reports
             c.Style.HorizontalAlignment = OfficeOpenXml.Style.ExcelHorizontalAlignment.Center;
             var comment = c.AddComment(badge.Name, "Advancement Chart");
             comment.AutoFit = true;
+        }
+
+        /// <summary>
+        /// The Scout Advancement palm column (0-based, cycling Bronze, Gold, Silver) for each of the scout's palms, in order.
+        /// Each palm goes in the next column of its own type so a header such as "Gold Palm #2" never holds another type's data.
+        /// </summary>
+        private static IEnumerable<int> PalmColumnIndexes(TroopMember scout)
+        {
+            int next = 0;
+            foreach (var palm in scout.EaglePalms)
+            {
+                int column = Math.Max(palm.Pin > 0 ? palm.Pin - 1 : 0, next);
+                while (column % 3 + 1 != (int)palm.Type) { column++; }
+                yield return column;
+                next = column + 1;
+            }
         }
 
         /// <summary>
@@ -316,17 +336,24 @@ namespace advancementchart.Reports
                 end = saCell.ColumnNumber;
                 saLines.Add(new Tuple<int, int>(start + 1, end));
                 start = end;
-                saCell = AddHeader(sa, saCell, new Palm(Palm.PalmType.Bronze));
-                end = saCell.ColumnNumber;
-                saLines.Add(new Tuple<int, int>(start + 1, end));
-                start = end;
-                saCell = AddHeader(sa, saCell, new Palm(Palm.PalmType.Gold));
-                end = saCell.ColumnNumber;
-                saLines.Add(new Tuple<int, int>(start + 1, end));
-                start = end;
-                saCell = AddHeader(sa, saCell, new Palm(Palm.PalmType.Silver));
-                end = saCell.ColumnNumber;
-                saLines.Add(new Tuple<int, int>(start + 1, end));
+                // Three palm columns always; more are added only if a scout shown here has started or earned them.
+                // Merit badge allocation can start palms the export has no rows for, so allocate first.
+                var advancementScouts = Scouts
+                    .Where(s => !string.Equals(s.Patrol, "Inactive", StringComparison.OrdinalIgnoreCase) && s.FirstClass.Earned)
+                    .ToList();
+                advancementScouts.ForEach(s => s.AllocateMeritBadges());
+                int palmColumns = Math.Max(3, advancementScouts
+                    .Select(s => PalmColumnIndexes(s).DefaultIfEmpty(-1).Max() + 1)
+                    .DefaultIfEmpty(0)
+                    .Max());
+                for (int i = 0; i < palmColumns; i++)
+                {
+                    var palmType = (Palm.PalmType)(i % 3 + 1);
+                    saCell = AddHeader(sa, saCell, new Palm(palmType), $"{palmType} Palm #{i / 3 + 1}");
+                    end = saCell.ColumnNumber;
+                    saLines.Add(new Tuple<int, int>(start + 1, end));
+                    start = end;
+                }
 
                 var mb = package.Workbook.Worksheets.Add("Merit Badges");
 
@@ -408,12 +435,12 @@ namespace advancementchart.Reports
                             saCell = AddContent(sa, saCell, scout.Star);
                             saCell = AddContent(sa, saCell, scout.Life);
                             saCell = AddContent(sa, saCell, scout.Eagle);
-                            for (int i = 0; i < 3; i++)
+                            var palmColumnOf = PalmColumnIndexes(scout).Zip(scout.EaglePalms, (col, p) => (col, p)).ToDictionary(x => x.col, x => x.p);
+                            int lastPalmColumn = palmColumnOf.Keys.DefaultIfEmpty(-1).Max();
+                            for (int i = 0; i <= lastPalmColumn; i++)
                             {
-                                if (scout.EaglePalms.Count > i)
-                                {
-                                    saCell = AddContent(sa, saCell, scout.EaglePalms[i]);
-                                }
+                                // A palm missing from the cycle (e.g. earned before Scoutbook) leaves its columns blank.
+                                saCell = AddContent(sa, saCell, palmColumnOf.TryGetValue(i, out var existing) ? existing : new Palm((Palm.PalmType)(i % 3 + 1)));
                             }
                         }
                     }

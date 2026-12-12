@@ -572,14 +572,156 @@ namespace advancement_chart.tests
             // First need to add a palm
             string csv = "BSA Member ID,First Name,Middle Name,Last Name,Advancement Type,Advancement,Version,Date Completed\n" +
                           "123,John,,Doe,Award,Eagle Palm Pin #1 (Bronze),2016,2023-01-15\n" +
-                          "123,John,,Doe,Award Requirement,Eagle Palm Pin #1 (Bronze) #1,2016,2023-01-10";
+                          "123,John,,Doe,Award Requirement,Eagle Palm Pin #1 (Bronze) #2,2016,2023-01-10\n" +
+                          "123,John,,Doe,Award Requirement,Eagle Palm Pin #1 (Bronze) #1,2016,2023-01-11";
             var path = CreateTempCsv(csv);
 
             Program.LoadFile(path, _scouts);
 
             var palm = _scouts[0].EaglePalms.First(p => p.Type == Palm.PalmType.Bronze);
+            // Legacy #2 (Scout spirit) is now requirement 1; legacy #1 (3-month wait) is dropped.
             var req = palm.Requirements.First(r => r.Name == "1");
             Assert.Equal(new DateTime(2023, 1, 10), req.DateEarned);
+        }
+
+        private const string AwardHeader = "BSA Member ID,First Name,Middle Name,Last Name,Advancement Type,Advancement,Version,Date Completed\n";
+
+        [Fact]
+        public void LoadFile_LegacyPalmRequirements_RemapAndIgnoreDroppedOnes()
+        {
+            string csv = AwardHeader +
+                "123,John,,Doe,Award,Eagle Palm Pin #1 (Bronze),2016,2023-01-15\n" +
+                "123,John,,Doe,Award Requirement,Eagle Palm Pin #1 (Bronze) #3,2016,2023-01-03\n" +
+                "123,John,,Doe,Award Requirement,Eagle Palm Pin #1 (Bronze) #1,2016,2023-01-01\n" +
+                "123,John,,Doe,Award Requirement,Eagle Palm Pin #1 (Bronze) #5,2016,2023-01-05";
+            Program.LoadFile(CreateTempCsv(csv), _scouts);
+
+            var palm = _scouts[0].EaglePalms.Single();
+            Assert.Equal(new DateTime(2023, 1, 3), palm.Requirements.First(r => r.Name == "2").DateEarned);
+            Assert.Null(palm.Requirements.First(r => r.Name == "1").DateEarned);
+        }
+
+        [Fact]
+        public void LoadFile_IgnoredLegacyPalmRequirement_DoesNotCreatePalm()
+        {
+            string csv = AwardHeader +
+                "123,John,,Doe,Award Requirement,Eagle Palm Pin #1 (Bronze) #1,2016,2023-01-01";
+            Program.LoadFile(CreateTempCsv(csv), _scouts);
+
+            Assert.Empty(_scouts[0].EaglePalms);
+        }
+
+        [Fact]
+        public void LoadFile_CurrentVersionPalmRequirements_AreNotRemapped()
+        {
+            string csv = AwardHeader +
+                "123,John,,Doe,Award,Eagle Palm Pin #1 (Bronze),2024,2024-03-15\n" +
+                "123,John,,Doe,Award Requirement,Eagle Palm Pin #1 (Bronze) #2,2024,2024-03-03";
+            Program.LoadFile(CreateTempCsv(csv), _scouts);
+
+            Assert.Equal(new DateTime(2024, 3, 3), _scouts[0].EaglePalms.Single().Requirements.First(r => r.Name == "2").DateEarned);
+        }
+
+        [Fact]
+        public void LoadFile_PalmRequirementBeforeAward_DoesNotDuplicatePalm()
+        {
+            string csv = AwardHeader +
+                "123,John,,Doe,Award Requirement,Eagle Palm Pin #1 (Bronze) #2,2016,2023-01-10\n" +
+                "123,John,,Doe,Award,Eagle Palm Pin #1 (Bronze),2016,2023-01-15";
+            Program.LoadFile(CreateTempCsv(csv), _scouts);
+
+            var palm = _scouts[0].EaglePalms.Single();
+            Assert.Equal(new DateTime(2023, 1, 15), palm.DateEarned);
+            Assert.Equal(new DateTime(2023, 1, 10), palm.Requirements.First(r => r.Name == "1").DateEarned);
+        }
+
+        [Fact]
+        public void LoadFile_RequirementRowsForLaterPalm_FollowingEarlierPinnedPalms()
+        {
+            string csv = AwardHeader +
+                "123,John,,Doe,Award,Eagle Palm Pin #1 (Bronze),2016,2022-01-15\n" +
+                "123,John,,Doe,Award,Eagle Palm Pin #2 (Gold),2016,2022-02-15\n" +
+                "123,John,,Doe,Award,Eagle Palm Pin #3 (Silver),2016,2022-03-15\n" +
+                "123,John,,Doe,Award Requirement,Eagle Palm Pin #4 (Bronze) #2,2016,2023-05-10\n" +
+                "123,John,,Doe,Award Requirement,Eagle Palm Pin #5 (Gold) #2,2016,2023-06-10";
+            Program.LoadFile(CreateTempCsv(csv), _scouts);
+
+            var palms = _scouts[0].EaglePalms;
+            Assert.Equal(new[] { 1, 2, 3, 4, 5 }, palms.Select(p => p.Pin));
+            Assert.Equal(new DateTime(2023, 5, 10), palms[3].Requirements.First(r => r.Name == "1").DateEarned);
+            Assert.Equal(new DateTime(2023, 6, 10), palms[4].Requirements.First(r => r.Name == "1").DateEarned);
+        }
+
+        [Fact]
+        public void LoadFile_RequirementRowsBeforeEarlierPalmRows_AreKept()
+        {
+            string csv = AwardHeader +
+                "123,John,,Doe,Award Requirement,Eagle Palm Pin #2 (Gold) #2,2016,2023-02-10\n" +
+                "123,John,,Doe,Award Requirement,Eagle Palm Pin #1 (Bronze) #2,2016,2023-01-10\n" +
+                "123,John,,Doe,Award,Eagle Palm Pin #1 (Bronze),2016,2023-01-15";
+            Program.LoadFile(CreateTempCsv(csv), _scouts);
+
+            var palms = _scouts[0].EaglePalms;
+            Assert.Equal(new[] { 1, 2 }, palms.Select(p => p.Pin));
+            Assert.Equal(new DateTime(2023, 1, 15), palms[0].DateEarned);
+            Assert.Equal(new DateTime(2023, 1, 10), palms[0].Requirements.First(r => r.Name == "1").DateEarned);
+            Assert.Equal(new DateTime(2023, 2, 10), palms[1].Requirements.First(r => r.Name == "1").DateEarned);
+        }
+
+        [Fact]
+        public void LoadFile_RequirementRowsForOnlyALaterPalm_CreateThatPalm()
+        {
+            string csv = AwardHeader +
+                "123,John,,Doe,Award Requirement,Eagle Palm Pin #4 (Bronze) #2,2016,2023-05-10";
+            Program.LoadFile(CreateTempCsv(csv), _scouts);
+
+            Assert.Equal(4, _scouts[0].EaglePalms.Single().Pin);
+        }
+
+        [Fact]
+        public void LoadFile_LegacyVersionRequirementCompletedAfter2024_IsStillRemapped()
+        {
+            string csv = AwardHeader +
+                "123,John,,Doe,Award,Eagle Palm Pin #1 (Bronze),2016,2024-03-15\n" +
+                "123,John,,Doe,Award Requirement,Eagle Palm Pin #1 (Bronze) #2,2016,2024-02-10";
+            Program.LoadFile(CreateTempCsv(csv), _scouts);
+
+            Assert.Equal(new DateTime(2024, 2, 10), _scouts[0].EaglePalms.Single().Requirements.First(r => r.Name == "1").DateEarned);
+        }
+
+        [Fact]
+        public void LoadFile_PalmRequirementForPinBelowAwardedPalm_GoesToItsOwnPalm()
+        {
+            string csv = AwardHeader +
+                "123,John,,Doe,Award,Eagle Palm Pin #4 (Bronze),2016,2023-05-15\n" +
+                "123,John,,Doe,Award Requirement,Eagle Palm Pin #4 (Bronze) #2,2016,2023-05-10";
+            Program.LoadFile(CreateTempCsv(csv), _scouts);
+
+            var palm = _scouts[0].EaglePalms.Single();
+            Assert.Equal(4, palm.Pin);
+            Assert.Equal(new DateTime(2023, 5, 10), palm.Requirements.First(r => r.Name == "1").DateEarned);
+        }
+
+        [Fact]
+        public void LoadFile_PalmRequirementCompletedAfter2024_IsNotRemapped()
+        {
+            string csv = AwardHeader +
+                "123,John,,Doe,Award Requirement,Eagle Palm Pin #1 (Bronze) #1,2024,2025-01-10";
+            Program.LoadFile(CreateTempCsv(csv), _scouts);
+
+            Assert.Equal(new DateTime(2025, 1, 10), _scouts[0].EaglePalms.Single().Requirements.First(r => r.Name == "1").DateEarned);
+        }
+
+        [Fact]
+        public void LoadFile_OutOfOrderPalmAwards_AreKeptInPinOrder()
+        {
+            string csv = AwardHeader +
+                "123,John,,Doe,Award,Eagle Palm Pin #3 (Silver),2016,2023-03-15\n" +
+                "123,John,,Doe,Award,Eagle Palm Pin #1 (Bronze),2016,2023-01-15\n" +
+                "123,John,,Doe,Award,Eagle Palm Pin #2 (Gold),2016,2023-02-15";
+            Program.LoadFile(CreateTempCsv(csv), _scouts);
+
+            Assert.Equal(new[] { Palm.PalmType.Bronze, Palm.PalmType.Gold, Palm.PalmType.Silver }, _scouts[0].EaglePalms.Select(p => p.Type));
         }
 
         [Fact]
