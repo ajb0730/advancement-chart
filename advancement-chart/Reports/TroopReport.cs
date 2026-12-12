@@ -75,7 +75,7 @@ namespace advancementchart.Reports
         /// Writes the column headings for a rank's requirements starting after <paramref name="cell"/>.
         /// </summary>
         /// <returns>The address of the rank's last (the "Earned") column.</returns>
-        protected CellAddress AddHeader(ExcelWorksheet wks, CellAddress cell, Rank rank)
+        protected CellAddress AddHeader(ExcelWorksheet wks, CellAddress cell, Rank rank, string title = null)
         {
             CellAddress rangeStart = new CellAddress(cell);
             rangeStart.ColumnNumber++;
@@ -169,7 +169,7 @@ namespace advancementchart.Reports
                 r.Style.Font.Bold = true;
                 r.Style.Fill.PatternType = OfficeOpenXml.Style.ExcelFillStyle.Solid;
                 r.Style.Fill.BackgroundColor.SetColor(rank.FillColor);
-                r.Value = rank.Name;
+                r.Value = title ?? rank.Name;
             }
 
             return cell;
@@ -316,17 +316,20 @@ namespace advancementchart.Reports
                 end = saCell.ColumnNumber;
                 saLines.Add(new Tuple<int, int>(start + 1, end));
                 start = end;
-                saCell = AddHeader(sa, saCell, new Palm(Palm.PalmType.Bronze));
-                end = saCell.ColumnNumber;
-                saLines.Add(new Tuple<int, int>(start + 1, end));
-                start = end;
-                saCell = AddHeader(sa, saCell, new Palm(Palm.PalmType.Gold));
-                end = saCell.ColumnNumber;
-                saLines.Add(new Tuple<int, int>(start + 1, end));
-                start = end;
-                saCell = AddHeader(sa, saCell, new Palm(Palm.PalmType.Silver));
-                end = saCell.ColumnNumber;
-                saLines.Add(new Tuple<int, int>(start + 1, end));
+                // Three palm columns always; more are added only if a scout shown here has started or earned them.
+                int palmColumns = Math.Max(3, Scouts
+                    .Where(s => !string.Equals(s.Patrol, "Inactive", StringComparison.OrdinalIgnoreCase) && s.FirstClass.Earned)
+                    .Select(s => s.EaglePalms.Count)
+                    .DefaultIfEmpty(0)
+                    .Max());
+                for (int i = 0; i < palmColumns; i++)
+                {
+                    var palmType = (Palm.PalmType)(i % 3 + 1);
+                    saCell = AddHeader(sa, saCell, new Palm(palmType), $"{palmType} Palm #{i / 3 + 1}");
+                    end = saCell.ColumnNumber;
+                    saLines.Add(new Tuple<int, int>(start + 1, end));
+                    start = end;
+                }
 
                 var mb = package.Workbook.Worksheets.Add("Merit Badges");
 
@@ -408,7 +411,7 @@ namespace advancementchart.Reports
                             saCell = AddContent(sa, saCell, scout.Star);
                             saCell = AddContent(sa, saCell, scout.Life);
                             saCell = AddContent(sa, saCell, scout.Eagle);
-                            for (int i = 0; i < 3; i++)
+                            for (int i = 0; i < palmColumns; i++)
                             {
                                 if (scout.EaglePalms.Count > i)
                                 {

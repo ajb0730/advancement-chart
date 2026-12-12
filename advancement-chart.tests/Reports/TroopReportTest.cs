@@ -272,6 +272,41 @@ namespace advancement_chart.tests.Reports
         }
 
         [Fact]
+        public void Run_ScoutWithSevenPalms_AddsOrdinalPalmColumns()
+        {
+            var scout = TestFixtures.CreateScoutWithAllRanksEarned();
+            for (int i = 0; i < 7; i++)
+            {
+                scout.EaglePalms.Add(new Palm((Palm.PalmType)(i % 3 + 1), new DateTime(2022, 2, 1).AddMonths(3 * i)));
+            }
+
+            new TroopReport(new List<TroopMember> { scout }).Run(_tempFile);
+
+            using (var package = new ExcelPackage(new FileInfo(_tempFile)))
+            {
+                var sa = package.Workbook.Worksheets["Scout Advancement"];
+                var titles = sa.Cells[sa.Dimension.Address].Where(c => c.Value is string v && v.Contains(" Palm #")).Select(c => (string)c.Value).Distinct().ToList();
+                Assert.Equal(new[] { "Bronze Palm #1", "Gold Palm #1", "Silver Palm #1", "Bronze Palm #2", "Gold Palm #2", "Silver Palm #2", "Bronze Palm #3" }, titles);
+            }
+        }
+
+        [Fact]
+        public void Run_ScoutWithThreePalms_HasNoExtraPalmColumns()
+        {
+            var scout = TestFixtures.CreateScoutWithAllRanksEarned();
+            scout.EaglePalms.Add(new Palm(Palm.PalmType.Bronze, new DateTime(2022, 2, 1)));
+
+            new TroopReport(new List<TroopMember> { scout }).Run(_tempFile);
+
+            using (var package = new ExcelPackage(new FileInfo(_tempFile)))
+            {
+                var sa = package.Workbook.Worksheets["Scout Advancement"];
+                var titles = sa.Cells[sa.Dimension.Address].Where(c => c.Value is string v && v.Contains(" Palm #")).Select(c => (string)c.Value).Distinct().ToList();
+                Assert.Equal(3, titles.Count);
+            }
+        }
+
+        [Fact]
         public void Run_LifeScoutWithFullBadges_WritesEagleMeritBadgeColumns()
         {
             // Exercise the EagleMeritBadgeRequirement column-rendering branch in AddContent

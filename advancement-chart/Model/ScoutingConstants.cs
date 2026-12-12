@@ -14,8 +14,14 @@ namespace advancementchart.Model
         /// <summary>Eagle requirement 1: months active since earning Life.</summary>
         public const int EagleActiveMonths = 6;
 
-        /// <summary>Palm requirement 1: months active since earning Eagle or the previous palm.</summary>
-        public const int PalmActiveMonths = 3;
+        /// <summary>
+        /// Ceiling on Palm pins: the BSA sets no limit and, since 2024, no waiting period between palms, so the cap is
+        /// the supply of merit badges. Each palm takes 5 beyond the 21 Eagle requires, counted from <see cref="MeritBadge.BsaMeritBadgeIds"/>.
+        /// </summary>
+        public static int MaxPalms => (MeritBadge.BsaMeritBadgeIds.Count - EagleMeritBadges) / MeritBadgesPerPalm;
+
+        private const int EagleMeritBadges = 21;
+        private const int MeritBadgesPerPalm = 5;
 
         /// <summary>Personal Fitness requires a 12-week (84-day) fitness program.</summary>
         public const int PersonalFitnessDays = 12 * 7;

@@ -388,20 +388,16 @@ namespace advancement_chart
                         }
                         else if (type == "Award" || type == "Awards")
                         {
-                            switch (subtype)
+                            if (subtype is not null && subtype.StartsWith("Eagle Palm Pin", StringComparison.OrdinalIgnoreCase))
                             {
-                                case "Eagle Palm Pin #1 (Bronze)":
-                                case "Eagle Palm Pin #4 (Bronze)":
-                                    scout.EaglePalms.Add(new Palm(Palm.PalmType.Bronze, date));
-                                    break;
-                                case "Eagle Palm Pin #2 (Gold)":
-                                case "Eagle Palm Pin #5 (Gold)":
-                                    scout.EaglePalms.Add(new Palm(Palm.PalmType.Gold, date));
-                                    break;
-                                case "Eagle Palm Pin #3 (Silver)":
-                                case "Eagle Palm Pin #6 (Silver)":
-                                    scout.EaglePalms.Add(new Palm(Palm.PalmType.Silver, date));
-                                    break;
+                                if (Palm.TryParsePin(subtype, out var palmType, out _))
+                                {
+                                    scout.EaglePalms.Add(new Palm(palmType, date));
+                                }
+                                else
+                                {
+                                    warnings.Add($"Skipped unrecognized palm award: {subtype}");
+                                }
                             }
                         }
                         else if (type != null && (type.EndsWith("Rank Requirement") || type.EndsWith("Rank Requirements")))
@@ -457,27 +453,17 @@ namespace advancement_chart
                             if (!string.IsNullOrWhiteSpace(palmName) && !string.IsNullOrWhiteSpace(requirementNumber))
                             {
                                 Palm palm = null;
-                                switch (palmName)
+                                if (Palm.TryParsePin(palmName, out var pinType, out var pinOrdinal))
                                 {
-                                    case "Eagle Palm Pin #1 (Bronze)":
-                                        palm = scout.GetNthPalm(Palm.PalmType.Bronze, 1);
-                                        break;
-                                    case "Eagle Palm Pin #2 (Gold)":
-                                        palm = scout.GetNthPalm(Palm.PalmType.Gold, 1);
-                                        break;
-                                    case "Eagle Palm Pin #3 (Silver)":
-                                        palm = scout.GetNthPalm(Palm.PalmType.Silver, 1);
-                                        break;
-                                    case "Eagle Palm Pin #4 (Bronze)":
-                                        palm = scout.GetNthPalm(Palm.PalmType.Bronze, 2);
-                                        break;
-                                    case "Eagle Palm Pin #5 (Gold)":
-                                        palm = scout.GetNthPalm(Palm.PalmType.Gold, 2);
-                                        break;
-                                    case "Eagle Palm Pin #6 (Silver)":
-                                        palm = scout.GetNthPalm(Palm.PalmType.Silver, 2);
-                                        break;
+                                    palm = scout.GetNthPalm(pinType, pinOrdinal);
                                 }
+                                // Legacy palms had five requirements; the 3-month wait (1) and Scoutmaster
+                                // conference (5) were dropped in 2024, renumbering the rest 2, 3, 4 -> 1, 2, 3.
+                                if (requirementNumber is "1" or "5")
+                                {
+                                    continue;
+                                }
+                                requirementNumber = requirementNumber switch { "2" => "1", "3" => "2", "4" => "3", _ => requirementNumber };
                                 if (palm is not null)
                                 {
                                     var req = palm.Requirements.FirstOrDefault(x => x.Name == requirementNumber);

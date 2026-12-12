@@ -572,12 +572,14 @@ namespace advancement_chart.tests
             // First need to add a palm
             string csv = "BSA Member ID,First Name,Middle Name,Last Name,Advancement Type,Advancement,Version,Date Completed\n" +
                           "123,John,,Doe,Award,Eagle Palm Pin #1 (Bronze),2016,2023-01-15\n" +
-                          "123,John,,Doe,Award Requirement,Eagle Palm Pin #1 (Bronze) #1,2016,2023-01-10";
+                          "123,John,,Doe,Award Requirement,Eagle Palm Pin #1 (Bronze) #2,2016,2023-01-10\n" +
+                          "123,John,,Doe,Award Requirement,Eagle Palm Pin #1 (Bronze) #1,2016,2023-01-11";
             var path = CreateTempCsv(csv);
 
             Program.LoadFile(path, _scouts);
 
             var palm = _scouts[0].EaglePalms.First(p => p.Type == Palm.PalmType.Bronze);
+            // Legacy #2 (Scout spirit) is now requirement 1; legacy #1 (3-month wait) is dropped.
             var req = palm.Requirements.First(r => r.Name == "1");
             Assert.Equal(new DateTime(2023, 1, 10), req.DateEarned);
         }
