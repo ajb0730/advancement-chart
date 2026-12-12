@@ -146,10 +146,10 @@ namespace advancementchart.Model
             {
                 return palmsOfType.ElementAt(ordinal - 1);
             }
-            else if (palmsOfType.Count() == ordinal - 1 || this.EaglePalms.Any(x => x.Pin == pin - 1))
+            else if (palmsOfType.Count() == ordinal - 1 || (pin > 1 && this.EaglePalms.Any(x => x.Pin == pin - 1)))
             {
                 bool canCreate;
-                if (this.EaglePalms.Any(x => x.Pin == pin - 1))
+                if (pin > 1 && this.EaglePalms.Any(x => x.Pin == pin - 1))
                 {
                     // The previous pin exists, so this is the next palm in the cycle.
                     canCreate = true;

@@ -74,6 +74,9 @@ namespace advancementchart.Reports
         /// <summary>
         /// Writes the column headings for a rank's requirements starting after <paramref name="cell"/>.
         /// </summary>
+        /// <param name="wks">The worksheet to write to.</param>
+        /// <param name="cell">The cell before the rank's first column.</param>
+        /// <param name="rank">The rank whose requirements head the columns.</param>
         /// <param name="title">Overrides the rank's name as the merged header text (used for "Bronze Palm #2").</param>
         /// <returns>The address of the rank's last (the "Earned") column.</returns>
         protected CellAddress AddHeader(ExcelWorksheet wks, CellAddress cell, Rank rank, string title = null)
