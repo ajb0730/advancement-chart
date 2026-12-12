@@ -483,11 +483,7 @@ namespace advancement_chart
                                 }
                                 if (Palm.TryParsePin(palmName, out var pinType, out var pinOrdinal))
                                 {
-                                    palm = scout.GetNthPalm(pinType, pinOrdinal);
-                                    if (palm is null)
-                                    {
-                                        warnings.Add($"Skipped requirement for '{palmName}': an earlier palm in the cycle is missing");
-                                    }
+                                    palm = scout.GetOrCreatePalm(pinType, pinOrdinal);
                                 }
                                 else
                                 {

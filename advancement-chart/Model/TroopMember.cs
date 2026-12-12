@@ -123,6 +123,28 @@ namespace advancementchart.Model
         }
 
         /// <summary>
+        /// Gets the palm for a known pin (e.g. the second Bronze Palm), creating it in pin order if the scout has no
+        /// palm for that pin yet. Unlike <see cref="GetNthPalm"/> this does not require the earlier palms in the cycle
+        /// to exist, so export rows may arrive in any order and palms earned before Scoutbook may be absent.
+        /// </summary>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="ordinal"/> is not positive.</exception>
+        public Palm GetOrCreatePalm(Palm.PalmType type, int ordinal)
+        {
+            if (ordinal <= 0)
+                throw new ArgumentOutOfRangeException(nameof(ordinal), "Ordinal must be positive.");
+
+            int pin = Palm.PinNumber(type, ordinal);
+            var palm = this.EaglePalms.FirstOrDefault(x => x.Pin == pin);
+            if (palm is null)
+            {
+                palm = new Palm(type) { Pin = pin };
+                int at = this.EaglePalms.FindIndex(x => x.Pin > pin);
+                this.EaglePalms.Insert(at < 0 ? this.EaglePalms.Count : at, palm);
+            }
+            return palm;
+        }
+
+        /// <summary>
         /// Gets the Nth Palm of the given type (e.g. the second Bronze Palm). If that Palm would be the
         /// next one in the Bronze, Gold, Silver cycle, a new blank Palm is created and added to
         /// <see cref="EaglePalms"/>.
